@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://formsubmit.co https://photon.komoot.io https://api.zippopotam.us; form-action 'none'; base-uri 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://formsubmit.co https://places.googleapis.com https://photon.komoot.io https://api.zippopotam.us; form-action 'none'; base-uri 'none'; frame-ancestors 'none'">
 <title>Credit Application | Tavari Motors</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -113,7 +113,8 @@ details.dealer summary{padding:14px 0;font-weight:600;cursor:pointer}
 (()=>{
 'use strict';
 const LAYOUT='one'; // 'one' = single page, 'two' = two pages
-const CONFIG={endpoint:'https://formsubmit.co/ajax/8ca676517f4f488d7ebcee041990bc93',idleMinutes:20,addressBias:[34.02,-84.62]};
+const CONFIG={googleKey:'', // paste your Google Places API key here
+ endpoint:'https://formsubmit.co/ajax/8ca676517f4f488d7ebcee041990bc93',idleMinutes:20,addressBias:[34.02,-84.62]};
 
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -229,14 +230,34 @@ async function verifyZip(){
   else setStatus('info','✓ ZIP and state match. Pick a suggestion above to fully verify the street.','ZIP/state verified');
  }catch(e){setStatus('','','Not verified')}
 }
-(()=>{const a=$('#addr1'),box=$('#sugg');let t,ctrl,items=[],hl=-1;const close=()=>{box.hidden=true;hl=-1};
- const pick=i=>{const x=items[i];if(!x)return;a.value=x.line1;$('#city').value=x.city;if(x.state)$('#state').value=x.state;$('#zip').value=x.zip;a.dataset.picked='1';close();['city','state','zip'].forEach(k=>check($('#'+k)));verifyZip();$('#addr2').focus()};
- a.addEventListener('input',()=>{a.dataset.picked='0';clearTimeout(t);const q=a.value.trim();if(q.length<5||!/\d/.test(q)){close();return}
-  t=setTimeout(async()=>{try{ctrl&&ctrl.abort();ctrl=new AbortController();const[lat,lon]=CONFIG.addressBias;
-   const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=10&lang=en&lat=${lat}&lon=${lon}&layer=house`,{signal:ctrl.signal});const j=await r.json();
-   items=(j.features||[]).map(f=>f.properties).filter(x=>x.countrycode==='US'&&x.housenumber&&x.street).map(x=>({line1:`${x.housenumber} ${x.street}`,city:x.city||x.town||x.village||x.locality||x.district||'',state:NAME2AB[(x.state||'').toLowerCase()]||'',zip:(x.postcode||'').slice(0,5)})).filter((x,i,arr)=>arr.findIndex(y=>y.line1+y.zip===x.line1+x.zip)===i).slice(0,5);
+(()=>{const a=$('#addr1'),box=$('#sugg');let t,ctrl,items=[],hl=-1,tok='';const close=()=>{box.hidden=true;hl=-1};
+ const G=CONFIG.googleKey,newTok=()=>(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random());
+ const fill=x=>{a.value=x.line1;if(x.unit&&!$('#addr2').value)$('#addr2').value=x.unit;$('#city').value=x.city;if(x.state)$('#state').value=x.state;$('#zip').value=x.zip;a.dataset.picked='1';['addr1','city','state','zip'].forEach(k=>check($('#'+k)));verifyZip();$('#addr2').focus()};
+ async function details(id){ // Google Place Details (Essentials): address only
+  const r=await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}?sessionToken=${encodeURIComponent(tok)}`,{headers:{'X-Goog-Api-Key':G,'X-Goog-FieldMask':'addressComponents'}});
+  const j=await r.json();tok='';const c={};(j.addressComponents||[]).forEach(x=>x.types.forEach(t=>c[t]=c[t]||x));
+  const g=(k,s)=>c[k]?(s?c[k].shortText:c[k].longText):'';
+  return{line1:[g('street_number'),g('route',1)].filter(Boolean).join(' '),unit:g('subpremise')?'#'+g('subpremise'):'',city:g('locality')||g('sublocality')||g('neighborhood')||g('administrative_area_level_3'),state:g('administrative_area_level_1',1),zip:g('postal_code')};
+ }
+ const pick=async i=>{const x=items[i];if(!x)return;close();
+  if(x.id){a.value=x.main;try{fill(await details(x.id))}catch(e){a.dataset.picked='0'}}else fill(x)};
+ async function suggestGoogle(q){
+  if(!tok)tok=newTok();const[lat,lon]=CONFIG.addressBias;
+  const body={input:q,includedRegionCodes:['us'],includedPrimaryTypes:['street_address','premise','subpremise'],sessionToken:tok,locationBias:{circle:{center:{latitude:lat,longitude:lon},radius:50000}}};
+  const r=await fetch('https://places.googleapis.com/v1/places:autocomplete',{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','X-Goog-Api-Key':G},body:JSON.stringify(body)});
+  const j=await r.json();if(j.error)throw new Error(j.error.message);
+  return(j.suggestions||[]).map(s=>s.placePrediction).filter(Boolean).slice(0,5).map(p=>({id:p.placeId,main:p.structuredFormat?p.structuredFormat.mainText.text:p.text.text,sub:p.structuredFormat&&p.structuredFormat.secondaryText?p.structuredFormat.secondaryText.text.replace(/, USA$/,''):''}));
+ }
+ async function suggestFree(q){
+  const[lat,lon]=CONFIG.addressBias;
+  const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=10&lang=en&lat=${lat}&lon=${lon}&layer=house`,{signal:ctrl.signal});const j=await r.json();
+  return(j.features||[]).map(f=>f.properties).filter(x=>x.countrycode==='US'&&x.housenumber&&x.street).map(x=>({line1:`${x.housenumber} ${x.street}`,city:x.city||x.town||x.village||x.locality||x.district||'',state:NAME2AB[(x.state||'').toLowerCase()]||'',zip:(x.postcode||'').slice(0,5)})).filter((x,i,arr)=>arr.findIndex(y=>y.line1+y.zip===x.line1+x.zip)===i).slice(0,5).map(x=>({...x,main:x.line1,sub:[x.city,x.state,x.zip].filter(Boolean).join(', ')}));
+ }
+ a.addEventListener('input',()=>{a.dataset.picked='0';clearTimeout(t);const q=a.value.trim();if(q.length<(G?3:5)||!/\d/.test(q)){close();return}
+  t=setTimeout(async()=>{try{ctrl&&ctrl.abort();ctrl=new AbortController();
+   try{items=G?await suggestGoogle(q):await suggestFree(q)}catch(e){if(e.name==='AbortError')return;items=await suggestFree(q)}
    if(!items.length){close();return}
-   box.innerHTML=items.map((x,i)=>`<button type="button" data-i="${i}">${esc(x.line1)}<small>${esc([x.city,x.state,x.zip].filter(Boolean).join(', '))}</small></button>`).join('');box.hidden=false;hl=-1}catch(e){}},280)});
+   box.innerHTML=items.map((x,i)=>`<button type="button" data-i="${i}">${esc(x.main)}<small>${esc(x.sub)}</small></button>`).join('')+(G?'<small style="display:block;padding:6px 14px;font-size:11px;color:#8a94a6;text-align:right">powered by Google</small>':'');box.hidden=false;hl=-1}catch(e){}},G?180:280)});
  a.addEventListener('keydown',e=>{if(box.hidden)return;const bs=$$('button',box);
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();hl=(hl+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length;bs.forEach((b,i)=>b.classList.toggle('hl',i===hl))}
   else if(e.key==='Enter'&&hl>-1){e.preventDefault();pick(hl)}else if(e.key==='Escape')close()});
