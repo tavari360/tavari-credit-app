@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://formsubmit.co https://places.googleapis.com https://photon.komoot.io https://api.zippopotam.us; form-action 'none'; base-uri 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://formsubmit.co https://api.geoapify.com https://places.googleapis.com https://photon.komoot.io https://api.zippopotam.us; form-action 'none'; base-uri 'none'; frame-ancestors 'none'">
 <title>Credit Application | Tavari Motors</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -113,7 +113,8 @@ details.dealer summary{padding:14px 0;font-weight:600;cursor:pointer}
 (()=>{
 'use strict';
 const LAYOUT='one'; // 'one' = single page, 'two' = two pages
-const CONFIG={googleKey:'', // paste your Google Places API key here
+const CONFIG={geoapifyKey:'78368a93407a4b83ac1463977532e956', // free address autocomplete
+ googleKey:'', // paste your Google Places API key here
  endpoint:'https://formsubmit.co/ajax/8ca676517f4f488d7ebcee041990bc93',idleMinutes:20,addressBias:[34.02,-84.62]};
 
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -248,16 +249,23 @@ async function verifyZip(){
   const j=await r.json();if(j.error)throw new Error(j.error.message);
   return(j.suggestions||[]).map(s=>s.placePrediction).filter(Boolean).slice(0,5).map(p=>({id:p.placeId,main:p.structuredFormat?p.structuredFormat.mainText.text:p.text.text,sub:p.structuredFormat&&p.structuredFormat.secondaryText?p.structuredFormat.secondaryText.text.replace(/, USA$/,''):''}));
  }
+ const GA=CONFIG.geoapifyKey;
+ async function suggestGeoapify(q){
+  const[lat,lon]=CONFIG.addressBias;
+  const r=await fetch(`https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(q)}&filter=countrycode:us&bias=proximity:${lon},${lat}&lang=en&limit=8&format=json&apiKey=${GA}`,{signal:ctrl.signal});
+  if(!r.ok)throw new Error('geoapify '+r.status);const j=await r.json();
+  return(j.results||[]).filter(x=>x.housenumber&&x.street).map(x=>({line1:`${x.housenumber} ${x.street}`,city:x.city||x.town||x.village||x.suburb||x.county||'',state:(x.state_code||NAME2AB[(x.state||'').toLowerCase()]||'').toUpperCase(),zip:(x.postcode||'').slice(0,5)})).filter((x,i,arr)=>arr.findIndex(y=>y.line1+y.zip===x.line1+x.zip)===i).slice(0,5).map(x=>({...x,main:x.line1,sub:[x.city,x.state,x.zip].filter(Boolean).join(', ')}));
+ }
  async function suggestFree(q){
   const[lat,lon]=CONFIG.addressBias;
   const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=10&lang=en&lat=${lat}&lon=${lon}&layer=house`,{signal:ctrl.signal});const j=await r.json();
   return(j.features||[]).map(f=>f.properties).filter(x=>x.countrycode==='US'&&x.housenumber&&x.street).map(x=>({line1:`${x.housenumber} ${x.street}`,city:x.city||x.town||x.village||x.locality||x.district||'',state:NAME2AB[(x.state||'').toLowerCase()]||'',zip:(x.postcode||'').slice(0,5)})).filter((x,i,arr)=>arr.findIndex(y=>y.line1+y.zip===x.line1+x.zip)===i).slice(0,5).map(x=>({...x,main:x.line1,sub:[x.city,x.state,x.zip].filter(Boolean).join(', ')}));
  }
- a.addEventListener('input',()=>{a.dataset.picked='0';clearTimeout(t);const q=a.value.trim();if(q.length<(G?3:5)||!/\d/.test(q)){close();return}
+ a.addEventListener('input',()=>{a.dataset.picked='0';clearTimeout(t);const q=a.value.trim();if(q.length<(G||GA?4:5)||!/\d/.test(q)){close();return}
   t=setTimeout(async()=>{try{ctrl&&ctrl.abort();ctrl=new AbortController();
-   try{items=G?await suggestGoogle(q):await suggestFree(q)}catch(e){if(e.name==='AbortError')return;items=await suggestFree(q)}
+   try{items=G?await suggestGoogle(q):GA?await suggestGeoapify(q):await suggestFree(q)}catch(e){if(e.name==='AbortError')return;items=await suggestFree(q)}
    if(!items.length){close();return}
-   box.innerHTML=items.map((x,i)=>`<button type="button" data-i="${i}">${esc(x.main)}<small>${esc(x.sub)}</small></button>`).join('')+(G?'<small style="display:block;padding:6px 14px;font-size:11px;color:#8a94a6;text-align:right">powered by Google</small>':'');box.hidden=false;hl=-1}catch(e){}},G?180:280)});
+   box.innerHTML=items.map((x,i)=>`<button type="button" data-i="${i}">${esc(x.main)}<small>${esc(x.sub)}</small></button>`).join('')+`<small style="display:block;padding:6px 14px;font-size:11px;color:#8a94a6;text-align:right">${G?'powered by Google':GA?'Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener" style="color:inherit">Geoapify</a>':'© OpenStreetMap'}</small>`;box.hidden=false;hl=-1}catch(e){}},G?180:280)});
  a.addEventListener('keydown',e=>{if(box.hidden)return;const bs=$$('button',box);
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();hl=(hl+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length;bs.forEach((b,i)=>b.classList.toggle('hl',i===hl))}
   else if(e.key==='Enter'&&hl>-1){e.preventDefault();pick(hl)}else if(e.key==='Escape')close()});
