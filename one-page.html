@@ -70,6 +70,8 @@ details.dealer summary{padding:14px 0;font-weight:600;cursor:pointer}
 .lead{color:var(--mute);font-size:14px;margin:0}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 .builder{background:#fff;border:2px solid var(--blue);border-radius:16px;padding:20px;margin-bottom:16px}.builder textarea{min-height:70px;font:13px ui-monospace,Menlo,monospace}.brow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.brow .btn{height:42px;padding:0 16px;font-size:14px;text-decoration:none;display:inline-flex;align-items:center;flex:none}
+.toggle{display:flex;gap:12px;align-items:center;padding:14px 16px;border:1.5px dashed var(--line);border-radius:12px;margin:0 0 14px;cursor:pointer;font-weight:600}.toggle input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--blue);-webkit-appearance:auto;appearance:auto}.toggle:has(input:checked){border-style:solid;border-color:var(--blue);background:var(--blue2)}
+.mini{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--blue);margin:20px 0 10px}
 .foot{padding:0 16px 40px;text-align:center;font-size:12.5px;color:var(--mute)}
 .foot b{color:var(--ink)}.foot a{color:var(--blue);text-decoration:none}
 @media(max-width:600px){.card{padding:18px 14px}.jump{margin:-4px -14px 16px;padding:10px 14px}section.sc{padding:16px 14px 4px}.band h1{font-size:24px}.g2,.g3{grid-template-columns:1fr}.g2.t{grid-template-columns:1fr 1fr}}
@@ -91,6 +93,7 @@ details.dealer summary{padding:14px 0;font-weight:600;cursor:pointer}
   <section class="sc" id="s-home" data-page="1" data-title="Home"></section>
   <section class="sc" id="s-work" data-page="2" data-title="Work"></section>
   <section class="sc" id="s-deal" data-page="2" data-title="Deal"></section>
+  <section class="sc" id="s-co" data-page="2" data-title="Co-signer"></section>
   <section class="sc" id="s-sign" data-page="2" data-title="Sign"></section>
   <input type="text" name="_honey" id="_honey" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
   <div class="alert" id="err" hidden></div>
@@ -171,11 +174,46 @@ $('#s-deal').innerHTML=head(4,'Deal &amp; trade-in')+`
  </details>
  <div class="field"><label for="notes">Additional Notes <span class="opt">(optional)</span></label><textarea id="notes" name="notes" data-label="Additional Notes" maxlength="1000" placeholder="Vehicle you're interested in, best time to call, anything we should know"></textarea></div>`;
 
-$('#s-sign').innerHTML=head(5,'Authorize &amp; sign')+`
- <label class="check"><input type="checkbox" id="x_credit" required data-label="Credit authorization"><span>I certify the information in this application is true and complete. I authorize <b>Tavari Motors LLC</b> and the banks, finance companies and lending partners to which my application is submitted to obtain my consumer credit report(s), verify the information provided (including employment and income), and share this information with one another to evaluate my application for vehicle financing.</span></label>
+const C='Co-Applicant – ';
+const EMPS=['Military','Contract','Full Time','Unemployed','Part Time','Retired','Seasonal','Self Employed','Temporary'];
+const OTHER=['Aid for Dependent Children','Child Support','Cost of Living Allowance (COLA)','Disability','Family Subsistence Supplemental Allowance (FSSA)','Housing Allowances','Military Basic Allowance for Subsistence (BAS)','Municipal Bond Interest','Other Non-Taxable Sources of Income','Public Assistance','Railroad Pension','Second Employer','Social Security Benefits',"Workman's Compensation"];
+const RES=['I own my home outright','Buying home','I live with family','I rent or lease my home','I own a mobile home'];
+$('#s-co').innerHTML=head(5,'Co-applicant / co-signer <span class="opt" style="font-size:13px;font-weight:500">(optional)</span>')+`
+ <label class="toggle"><input type="checkbox" id="co_on"> Add a co-applicant or co-signer</label>
+ <div id="cofields" hidden>
+  <p class="lead" style="margin:0 0 14px">The co-applicant will be equally responsible for the loan and must sign below.</p>
+  ${sel('c_rel','Relationship to primary applicant',opts(['Spouse','Domestic partner','Parent','Child','Sibling','Other relative','Friend','Other'],'Select relationship'),'required',C+'Relationship')}
+  <div class="g2">${inp('c_first','First Name','required maxlength="40" autocomplete="off"',C+'First Name')}${inp('c_last','Last Name','required maxlength="40" autocomplete="off"',C+'Last Name')}</div>
+  <div class="g2">${inp('c_email','Email Address <span class="opt">(optional)</span>','type="email" maxlength="80" autocomplete="off"',C+'Email Address')}${inp('c_phone','Phone Number','type="tel" required inputmode="tel" data-mask="phone" placeholder="(XXX) XXX-XXXX" autocomplete="off"',C+'Phone Number')}</div>
+  <div class="g2">${inp('c_dob','Date of Birth','required inputmode="numeric" data-mask="date" placeholder="MM/DD/YYYY" autocomplete="off"',C+'Date of Birth')}
+  <div class="field"><label for="c_ssn">Social Security Number</label><div class="ssn"><input id="c_ssn" name="c_ssn" data-label="${C}Social Security Number" type="password" required inputmode="numeric" data-mask="ssn" placeholder="XXX-XX-XXXX" autocomplete="off" maxlength="11"><button type="button" class="eye" data-eye="c_ssn">Show</button></div></div></div>
+  <h3 class="mini">Residence</h3>
+  <label class="check"><input type="checkbox" id="c_same" data-label="${C}Same address as primary" data-yes="Yes"><span>Lives at the same address as the primary applicant</span></label>
+  <div id="c_addrblock">
+   <div class="field ac"><label for="c_addr1">Street Address</label><input id="c_addr1" name="c_addr1" data-label="${C}Street Address" required maxlength="80" placeholder="Start typing the address" autocomplete="off"><div class="sugg" id="c_sugg" hidden></div></div>
+   ${inp('c_addr2','Street Address <span class="opt">(optional) — apt, suite, unit</span>','maxlength="30" autocomplete="off"',C+'Street Address 2')}
+   <div class="g3">${inp('c_city','City','required maxlength="40" autocomplete="off"',C+'City')}${sel('c_state','State',stateOpts(),'required',C+'State')}${inp('c_zip','Zip Code','required inputmode="numeric" data-mask="zip" maxlength="5" autocomplete="off"',C+'Zip Code')}</div>
+   <div class="vs" id="c_vstat"></div><input type="hidden" id="c_addrv" data-label="${C}Address check" value="Not verified">
+   <div class="field"><label>How long have they lived at this residence?</label><div class="g2 t">${selEl('c_resy',C+'Time at Residence – Years',yrs(100),'required')}${selEl('c_resm',C+'Time at Residence – Months',mos(),'required')}</div></div>
+   <div class="g2">${sel('c_restype','Residence Type',opts(RES,'Select residence type'),'required',C+'Residence Type')}${money('c_housing','Rent/Mortgage Amount','required',C+'Rent/Mortgage Amount')}</div>
+  </div>
+  <h3 class="mini">Employment &amp; income</h3>
+  ${sel('c_empstatus','Employment Status',opts(EMPS,'Select Employment Status'),'required',C+'Employment Status')}
+  <div id="c_empblock">
+   ${inp('c_employer','Employer Name','required maxlength="60" autocomplete="off"',C+'Employer Name')}
+   <div class="g2">${inp('c_title','Employment Title','required maxlength="20" placeholder="Max 20 characters" autocomplete="off"',C+'Employment Title')}${inp('c_empphone','Employer Phone Number','type="tel" required inputmode="tel" data-mask="phone" placeholder="(XXX) XXX-XXXX" autocomplete="off"',C+'Employer Phone Number')}</div>
+  </div>
+  <div class="field"><label id="c_joblbl">Time at Job</label><div class="g2 t">${selEl('c_joby',C+'Time at Job – Years',yrs(50),'required')}${selEl('c_jobm',C+'Time at Job – Months',mos(),'required')}</div></div>
+  <div class="g2">${money('c_incmo','Gross Monthly Income','required',C+'Gross Monthly Income')}${money('c_incyr','Gross Annual Income','required',C+'Gross Annual Income')}</div>
+  <div class="g2">${sel('c_othsrc','Other Income Source <span class="opt">(optional)</span>',opts(OTHER,'None'),'',C+'Other Income Source')}${money('c_othamt','Other Income Amount <span class="opt">(optional, monthly)</span>','',C+'Other Income Amount')}</div>
+ </div>`;
+
+$('#s-sign').innerHTML=head(6,'Authorize &amp; sign')+`
+ <label class="check"><input type="checkbox" id="x_credit" required data-label="Credit authorization"><span>I certify the information in this application is true and complete. I authorize <b>Tavari Motors LLC</b> and the banks, finance companies and lending partners to which my application is submitted to obtain my consumer credit report(s), verify the information provided (including employment and income), and share this information with one another to evaluate my application for vehicle financing.<span id="jointtxt" hidden> We intend to apply for joint credit; the co-applicant gives the same certification and authorization by signing below.</span></span></label>
  <label class="check"><input type="checkbox" id="x_esign" required data-label="E-signature consent"><span>I agree that typing my name below is my electronic signature and has the same effect as a handwritten signature.</span></label>
  <label class="check"><input type="checkbox" id="x_contact" data-label="OK to contact by phone/text/email"><span>Tavari Motors may contact me by phone, text or email about this application. <span class="opt">(optional)</span></span></label>
- ${inp('sig','Signature <span class="opt">— type your full name</span>','required autocomplete="off" maxlength="80"','Applicant e-signature')}`;
+ ${inp('sig','Signature <span class="opt">— type your full name</span>','required autocomplete="off" maxlength="80"','Applicant e-signature')}
+ <div id="cosigwrap" hidden>${inp('c_sig','Co-applicant signature <span class="opt">— co-applicant types their full name</span>','autocomplete="off" maxlength="80"','Co-applicant e-signature')}</div>`;
 
 /* ---------- masks & validation ---------- */
 const MASK={
@@ -197,7 +235,7 @@ function check(el){
    if(!yy||yy<1900||dt.getMonth()!==mm-1||dt.getDate()!==dd)msg='Enter a valid date as MM/DD/YYYY.';
    else{const age=(Date.now()-dt)/31557600000;if(age<18)msg='Applicants must be at least 18 years old.';else if(age>110)msg='Please check the year.'}}
   if(m==='zip'&&v.length!==5)msg='Enter a 5-digit ZIP code.';
-  if(el.id==='sig'){const s=norm(v),f=norm($('#first').value),l=norm($('#last').value);if(!(s.startsWith(f)&&s.endsWith(l)))msg=`Type your name as entered above: ${$('#first').value} ${$('#last').value}`}
+  if(el.id==='sig'||el.id==='c_sig'){const q=el.id==='sig'?'':'c_',s=norm(v),f=norm($('#'+q+'first').value),l=norm($('#'+q+'last').value);if(!(s.startsWith(f)&&s.endsWith(l)))msg=`Type the name as entered above: ${$('#'+q+'first').value} ${$('#'+q+'last').value}`}
  }
  el.setCustomValidity(msg);
 }
@@ -207,33 +245,35 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-eye]');if(
 
 /* ---------- conditional fields ---------- */
 function rules(){
- const st=$('#empstatus').value,noEmp=['Unemployed','Retired'].includes(st);
- $('#empblock').hidden=noEmp;
- $('#joblbl').textContent=st==='Retired'?'Time Retired':st==='Unemployed'?'Time Unemployed':'Time at Job';
+ ['','c_'].forEach(p=>{const st=$('#'+p+'empstatus').value,noEmp=['Unemployed','Retired'].includes(st);
+  $('#'+p+'empblock').hidden=noEmp;
+  $('#'+p+'joblbl').textContent=st==='Retired'?'Time Retired':st==='Unemployed'?'Time Unemployed':'Time at Job';});
  $('#tradeblock').hidden=$('#trade').value!=='Yes';
+ const co=$('#co_on').checked;$('#cofields').hidden=!co;$('#cosigwrap').hidden=!co;$('#jointtxt').hidden=!co;$('#c_sig').required=co;
+ $('#c_addrblock').hidden=$('#c_same').checked;
 }
 document.addEventListener('change',rules);
-const mo=$('#incmo'),yr=$('#incyr');
-mo.addEventListener('input',()=>{yr.value=mo.value?MASK.money(String(Math.round(num(mo)*12))):''});
-yr.addEventListener('input',()=>{mo.value=yr.value?MASK.money(String(Math.round(num(yr)/12))):''});
+['','c_'].forEach(p=>{const mo=$('#'+p+'incmo'),yr=$('#'+p+'incyr');
+ mo.addEventListener('input',()=>{yr.value=mo.value?MASK.money(String(Math.round(num(mo)*12))):''});
+ yr.addEventListener('input',()=>{mo.value=yr.value?MASK.money(String(Math.round(num(yr)/12))):''});});
 
 /* ---------- address verification ---------- */
-function setStatus(c,t,v){const s=$('#vstat');s.className='vs '+c;s.textContent=t;$('#addrv').value=v}
-async function verifyZip(){
- const z=$('#zip').value,st=$('#state'),city=$('#city'),picked=$('#addr1').dataset.picked==='1';
- if(z.length!==5){setStatus('','','Not verified');return}
+function setStatus(p,c,t,v){const s=$('#'+p+'vstat');s.className='vs '+c;s.textContent=t;$('#'+p+'addrv').value=v}
+async function verifyZip(p){
+ const z=$('#'+p+'zip').value,st=$('#'+p+'state'),city=$('#'+p+'city'),picked=$('#'+p+'addr1').dataset.picked==='1';
+ if(z.length!==5){setStatus(p,'','','Not verified');return}
  try{const r=await fetch(`https://api.zippopotam.us/us/${z}`);
-  if(!r.ok){setStatus('warn','⚠ We couldn\'t find that ZIP code — please double-check it.','ZIP not found');return}
+  if(!r.ok){setStatus(p,'warn','⚠ We couldn\'t find that ZIP code — please double-check it.','ZIP not found');return}
   const j=await r.json(),pl=j.places||[],ab=pl[0]&&pl[0]['state abbreviation'];
   if(!st.value&&ab)st.value=ab;if(!city.value&&pl[0])city.value=pl[0]['place name'];
-  if(ab&&st.value!==ab){setStatus('warn',`⚠ ZIP ${z} is in ${STATES[ab]||ab} — please check the state.`,'ZIP/state mismatch');return}
-  if(picked)setStatus('ok','✓ Address verified','Verified (address match)');
-  else setStatus('info','✓ ZIP and state match. Pick a suggestion above to fully verify the street.','ZIP/state verified');
- }catch(e){setStatus('','','Not verified')}
+  if(ab&&st.value!==ab){setStatus(p,'warn',`⚠ ZIP ${z} is in ${STATES[ab]||ab} — please check the state.`,'ZIP/state mismatch');return}
+  if(picked)setStatus(p,'ok','✓ Address verified','Verified (address match)');
+  else setStatus(p,'info','✓ ZIP and state match. Pick a suggestion above to fully verify the street.','ZIP/state verified');
+ }catch(e){setStatus(p,'','','Not verified')}
 }
-(()=>{const a=$('#addr1'),box=$('#sugg');let t,ctrl,items=[],hl=-1,tok='';const close=()=>{box.hidden=true;hl=-1};
+function setupAddr(p){const a=$('#'+p+'addr1'),box=$('#'+p+'sugg');let t,ctrl,items=[],hl=-1,tok='';const close=()=>{box.hidden=true;hl=-1};
  const G=CONFIG.googleKey,newTok=()=>(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random());
- const fill=x=>{a.value=x.line1;if(x.unit&&!$('#addr2').value)$('#addr2').value=x.unit;$('#city').value=x.city;if(x.state)$('#state').value=x.state;$('#zip').value=x.zip;a.dataset.picked='1';['addr1','city','state','zip'].forEach(k=>check($('#'+k)));verifyZip();$('#addr2').focus()};
+ const fill=x=>{a.value=x.line1;if(x.unit&&!$('#'+p+'addr2').value)$('#'+p+'addr2').value=x.unit;$('#'+p+'city').value=x.city;if(x.state)$('#'+p+'state').value=x.state;$('#'+p+'zip').value=x.zip;a.dataset.picked='1';['addr1','city','state','zip'].forEach(k=>check($('#'+p+k)));verifyZip(p);$('#'+p+'addr2').focus()};
  async function details(id){ // Google Place Details (Essentials): address only
   const r=await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}?sessionToken=${encodeURIComponent(tok)}`,{headers:{'X-Goog-Api-Key':G,'X-Goog-FieldMask':'addressComponents'}});
   const j=await r.json();tok='';const c={};(j.addressComponents||[]).forEach(x=>x.types.forEach(t=>c[t]=c[t]||x));
@@ -271,9 +311,10 @@ async function verifyZip(){
   else if(e.key==='Enter'&&hl>-1){e.preventDefault();pick(hl)}else if(e.key==='Escape')close()});
  box.addEventListener('mousedown',e=>{const b=e.target.closest('button');if(b){e.preventDefault();pick(+b.dataset.i)}});
  a.addEventListener('blur',()=>setTimeout(close,150));
- $('#zip').addEventListener('input',e=>{if(e.target.value.length===5)verifyZip()});
- ['state','city'].forEach(k=>$('#'+k).addEventListener('change',verifyZip));
-})();
+ $('#'+p+'zip').addEventListener('input',e=>{if(e.target.value.length===5)verifyZip(p)});
+ ['state','city'].forEach(k=>$('#'+p+k).addEventListener('change',()=>verifyZip(p)));
+}
+setupAddr('');setupAddr('c_');
 
 /* ---------- layout ---------- */
 const secs=$$('section.sc');let page=1;
@@ -307,9 +348,9 @@ else{const j=$('#jump');j.hidden=false;j.innerHTML=secs.map(s=>`<a href="#${s.id
 function collect(){const out=[];
  $$('input,select,textarea',$('#app')).forEach(el=>{
   if(!el.dataset.label||el.closest('[hidden]'))return;
-  let v=el.type==='checkbox'?(el.checked?'Yes – agreed':'No'):el.value.trim();
+  let v=el.type==='checkbox'?(el.checked?(el.dataset.yes||'Yes – agreed'):'No'):el.value.trim();
   if(v==='')return;if(el.dataset.mask==='money')v='$'+v;
-  if(el.tagName==='SELECT'&&el.id==='state')v=`${STATES[v]} (${v})`;
+  if(el.tagName==='SELECT'&&/^(c_)?state$/.test(el.id))v=`${STATES[v]} (${v})`;
   out.push([el.dataset.label,v]);});
  return out;}
 async function submit(){
@@ -318,7 +359,8 @@ async function submit(){
  const done=()=>{wipe();$('#app').hidden=true;$('#jump').hidden=true;$('#pager').hidden=true;$('#done').hidden=false;$('#refOut').textContent='Reference # '+ref;window.scrollTo({top:0})};
  if($('#_honey').value){done();return}
  const name=`${$('#first').value.trim()} ${$('#last').value.trim()}`;
- const data={_subject:`Credit Application – ${name} – ${ref}`,_template:'table',_captcha:'false',_replyto:$('#email').value.trim(),'Reference #':ref,'Submitted':new Date().toLocaleString('en-US',{timeZone:'America/New_York'})+' ET'};
+ const co=$('#co_on').checked;
+ const data={_subject:`Credit Application – ${name}${co?' + Co-Applicant':''} – ${ref}`,_template:'table',_captcha:'false',_replyto:$('#email').value.trim(),'Reference #':ref,'Submitted':new Date().toLocaleString('en-US',{timeZone:'America/New_York'})+' ET','Application type':co?'Joint (with co-applicant)':'Individual'};
  collect().forEach(([k,v])=>{let key=k,n=2;while(key in data)key=`${k} (${n++})`;data[key]=v});
  data['Page']=location.origin+location.pathname;
  btn.disabled=true;btn.textContent='Submitting securely…';
@@ -326,7 +368,7 @@ async function submit(){
   const j=await r.json().catch(()=>({}));if(!r.ok||String(j.success)==='false')throw new Error(j.message||'Submission failed');done();
  }catch(e){err.textContent='We couldn\'t submit your application ('+e.message+'). Please try again, or call 678-586-4216.';err.hidden=false;btn.disabled=false;btn.textContent='Submit application'}
 }
-function wipe(){$('#app').reset();$('#addrv').value='Not verified';setStatus('','','Not verified');rules()}
+function wipe(){$('#app').reset();['','c_'].forEach(p=>setStatus(p,'','','Not verified'));rules()}
 
 /* ---------- idle clear ---------- */
 let idle;const bump=()=>{clearTimeout(idle);idle=setTimeout(()=>{wipe();showPage(1);alert('For your security, the application was cleared after '+CONFIG.idleMinutes+' minutes of inactivity.')},CONFIG.idleMinutes*60000)};
@@ -339,19 +381,20 @@ Object.entries(PREFILL).forEach(([k,id])=>{const v=qs.get(k);if(!v)return;const 
  if(el.tagName==='SELECT'){const o=[...el.options].find(o=>norm(o.value)===norm(v)||norm(o.text)===norm(v)||norm(o.text).startsWith(norm(v)));if(o)el.value=o.value}
  else el.value=el.dataset.mask?MASK[el.dataset.mask](v):v;
  if(['docfee','smog','taxes','dmv'].includes(id))$('#dealerBox').open=true;});
-if(qs.get('zip'))verifyZip();
+if(qs.get('zip'))verifyZip('');
+if(qs.get('co')==='1')$('#co_on').checked=true;
 if(qs.toString())history.replaceState(null,'',location.pathname+location.hash);
 
 /* ---------- dealer link builder: open the page with #builder ---------- */
 if(location.hash==='#builder'){const b=$('#builder');b.hidden=false;
  const F=[['fn','First name'],['ln','Last name'],['email','Email'],['phone','Phone'],['down','Cash down'],['term','Term (3 years / 4 years / 5 years / Max)'],['docfee','Doc fee'],['smog','Smog fee'],['taxes','Taxes'],['dmv','DMV fees'],['notes','Notes (e.g. vehicle of interest)']];
- b.innerHTML=`<div class="sh"><h2>Dealer link builder</h2></div><p class="lead" style="margin-bottom:14px">Fill in what you know; the customer's link opens with it prefilled. Never put SSN or DOB in a link.</p><div class="g2">${F.map(([k,l])=>`<div class="field"><label for="b_${k}">${l}</label><input id="b_${k}" data-k="${k}" autocomplete="off"></div>`).join('')}</div><textarea id="b_out" readonly></textarea><div class="brow"><button type="button" class="btn pri" id="b_copy">Copy link</button><a class="btn sec" id="b_sms" href="#">Text it</a><a class="btn sec" id="b_mail" href="#">Email it</a></div>`;
- const upd=()=>{const q=new URLSearchParams();$$('[data-k]',b).forEach(i=>{if(i.value.trim())q.set(i.dataset.k,i.value.trim())});
+ b.innerHTML=`<div class="sh"><h2>Dealer link builder</h2></div><p class="lead" style="margin-bottom:14px">Fill in what you know; the customer's link opens with it prefilled. Never put SSN or DOB in a link.</p><div class="g2">${F.map(([k,l])=>`<div class="field"><label for="b_${k}">${l}</label><input id="b_${k}" data-k="${k}" autocomplete="off"></div>`).join('')}</div><label class="toggle"><input type="checkbox" id="b_co"> Open with the co-signer section turned on</label><textarea id="b_out" readonly></textarea><div class="brow"><button type="button" class="btn pri" id="b_copy">Copy link</button><a class="btn sec" id="b_sms" href="#">Text it</a><a class="btn sec" id="b_mail" href="#">Email it</a></div>`;
+ const upd=()=>{const q=new URLSearchParams();$$('[data-k]',b).forEach(i=>{if(i.value.trim())q.set(i.dataset.k,i.value.trim())});if($('#b_co').checked)q.set('co','1');
   const url=location.origin+location.pathname+(q.toString()?'?'+q:'');$('#b_out').value=url;
   const fn=$('#b_fn').value.trim(),msg=`Hi${fn?' '+fn:''}, here is your secure Tavari Motors credit application: ${url}`;
   $('#b_sms').href='sms:'+$('#b_phone').value.replace(/\D/g,'')+'?&body='+encodeURIComponent(msg);
   $('#b_mail').href='mailto:'+encodeURIComponent($('#b_email').value.trim())+'?subject='+encodeURIComponent('Your Tavari Motors credit application')+'&body='+encodeURIComponent(msg+'\n\nTavari Motors LLC · 678-586-4216');};
- b.addEventListener('input',upd);upd();
+ b.addEventListener('input',upd);b.addEventListener('change',upd);upd();
  $('#b_copy').addEventListener('click',()=>{navigator.clipboard&&navigator.clipboard.writeText($('#b_out').value);$('#b_copy').textContent='Copied ✓';setTimeout(()=>$('#b_copy').textContent='Copy link',1500)});}
 
 if(location.protocol==='https:')$('#secureBadge').hidden=false;
